@@ -1,0 +1,11 @@
+kind,left_id,right_id,phash_dist
+same_clip,dem_053,dem_056,20
+same_clip,dem_079,dem_080,2
+same_clip,dem_037,dem_040,26
+same_clip,dem_063,dem_064,28
+same_clip,dem_290,dem_291,20
+diff_clip,dem_037,mua_177,28
+diff_clip,mua_111,mua_259,30
+diff_clip,dem_006,dem_080,24
+diff_clip,dem_057,mua_111,28
+diff_clip,dem_006,dem_065,30

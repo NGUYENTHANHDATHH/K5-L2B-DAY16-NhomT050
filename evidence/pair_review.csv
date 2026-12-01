@@ -1,0 +1,4 @@
+method,left_id,right_id,phash_dist,same_scene,confirmed,note
+baseline,dem_272,dem_271,26,true,true,"Cach 1 s (19:09:22-23), cung xe tai va xe con phia truoc, cung den duong: gan trung. Nguoi xem: Claude (AI), P4 can xac nhan"
+baseline,dem_003,dem_005,30,true,false,"Cach 2 s nhung camera da qua cua hang: anh trai co mat tien, xe may dung, nguoi di bo; anh phai la cong va phia duong khac. Khong gan trung. Nguoi xem: Claude (AI), P4 can xac nhan"
+proposed,dem_039,dem_038,28,true,true,"Cach 1 s (18:19:27-28), cung hai xe may ao do phia truoc, cung bang ron va den duong: gan trung. Nguoi xem: Claude (AI), P4 can xac nhan"
