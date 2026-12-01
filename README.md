@@ -93,19 +93,84 @@ Trong các dòng minh họa, cặp đối chứng gần trùng còn cặp đề 
 
 ### Vấn đề và nghiên cứu
 
-[Nêu phạm vi, giả thuyết, ít nhất một tài liệu kỹ thuật đáng tin cậy đã đọc và lý do chọn phương pháp.]
+- **Phạm vi bài toán**: Từ kho ứng viên gồm **200 ảnh** lái xe trong điều kiện ánh sáng yếu và thời tiết xấu (`pool.csv`: 127 ảnh ban đêm `dem_*` từ RoadBuddy Training Data V2 và 73 ảnh trời mưa `mua_*` từ BDD100K, trải trên **108 `scene_id`** khác nhau), nhóm cần chọn cố định **$K = 20$ ảnh** để đưa vào gán nhãn. Do nhiều khung hình được cắt từ cùng một đoạn video hành trình, phương pháp chọn ngẫu nhiên dễ bốc lặp các frame cùng cảnh/gần trùng, gây lãng phí ngân sách gán nhãn.
+- **Giả thuyết**: *"Chọn theo cụm embedding cho nhiều `scene_id` hơn và ít cặp gần trùng hơn ngẫu nhiên, không làm giảm tỷ lệ mẫu khó."*
+- **Cơ sở tài liệu kỹ thuật & lý do chọn phương pháp**:
+  1. **[R03] *Uncertainty Meets Diversity: A Comprehensive Active Learning Framework for Indoor 3D Object Detection* (Jiangyi & Na Zhao, CVPR 2025)**: Nghiên cứu chỉ ra rằng trong kịch bản active learning có ngân sách gán nhãn hạn chế (chỉ dùng ~10% ngân sách đã đạt >85% hiệu năng toàn phần trên SUN RGB-D và ScanNetV2), việc tối ưu một chiều dễ chọn phải các mẫu dư thừa/trùng lặp cấu trúc. Kết hợp cơ chế chọn mẫu theo cụm/prototype đại diện giúp tối đa hóa độ phủ loại cảnh (*scene-type diversity*) và đa dạng nội lớp (*intra-class variance*). Nhóm áp dụng trực tiếp nguyên lý phân bổ ngân sách theo cụm đặc trưng vào bài toán chọn 20 ảnh 2D từ kho 200 ảnh.
+  2. **Trích xuất embedding `ResNet18` (`IMAGENET1K_V1`) và phân cụm `sklearn.cluster.KMeans`**:
+     - Mỗi ảnh trong `pool.csv` được resize về $224 \times 224$, trích vector đặc trưng 512 chiều từ lớp áp chót của `resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)` (thay `fc` bằng `nn.Identity()`) và chuẩn hóa $L_2$. Trên không gian vector đơn vị ($\|e\|_2 = 1$), khoảng cách Euclid bình phương tỷ lệ thuận với $1 - \cos(\theta)$, phản ánh tương đồng bối cảnh thị giác mà không hề sử dụng nhãn.
+     - Theo tài liệu `scikit-learn` cho `KMeans`: đặt `n_clusters=K` (20 cụm tương ứng ngân sách 20 ảnh), `n_init=10` để chạy 10 lần khởi tạo tâm cụm khác nhau (`k-means++`) và chọn nghiệm có tổng bình phương khoảng cách trong cụm (*inertia*) nhỏ nhất, đồng thời cố định `random_state=seed` để đảm bảo khả năng tái lập (*reproducibility*). Với mỗi cụm, chọn đúng 1 ảnh có khoảng cách Euclid gần tâm cụm nhất làm đại diện và sắp xếp thứ tự ưu tiên theo kích thước cụm giảm dần (`select.py`).
+     - Để đảm bảo tính công bằng thí nghiệm (*data leakage prevention*), `select.py` chỉ đọc `pool.csv` và pixel ảnh, tuyệt đối không đọc tệp nhãn YOLO hay `verify/hard_from_labels.csv`.
 
 ### Dữ liệu và quyền sử dụng
 
-[Nêu lý do chọn dữ liệu, cách chia tập, số mẫu hoặc số cảnh và những giới hạn. Ghi quyền của dữ liệu, nhãn và mô hình nếu dùng. Nếu tự thu dữ liệu, mô tả cách xin đồng ý, bảo vệ người tham gia và giới hạn quyền xem. Ghi rõ nguồn nếu dùng dữ liệu diễn cảnh hoặc mô phỏng.]
+- **Lý do chọn dữ liệu và quy mô kho**: Nhóm sử dụng tập ảnh giao thông trong điều kiện thiếu sáng và thời tiết xấu gồm **200 ảnh** ([`pool.csv`](pool.csv), [`data_manifest.csv`](data_manifest.csv)) trải trên **108 `scene_id`**, gồm **127 ảnh ban đêm** (`dem_*`) và **73 ảnh trời mưa** (`mua_*`). Đây là bối cảnh thực tế dễ phát sinh các frame liên tiếp gần trùng từ video hành trình và chứa các đối tượng dễ tổn thương (VRU) kích thước nhỏ khó phát hiện.
+- **Cách chia vai và kiểm soát rò rỉ**: Toàn bộ 200 ảnh được gán `role=pool` và gom nhóm theo `group_id=scene_id` (mã clip đối với `dem_*`, mã video trước dấu `-` đối với `mua_*`). Cả `baseline` và `proposed` cùng chọn $K = 20$ ảnh từ chung kho `pool.csv`; chương trình chọn mẫu [`select.py`](select.py) chỉ đọc `pool.csv` và pixel ảnh, tuyệt đối không đọc nhãn YOLO hay [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (`48/200` ảnh khó toàn kho: `45/127` ảnh đêm, `3/73` ảnh mưa).
+- **Giới hạn dữ liệu**:
+  - Số lượng mỗi nguồn không cân đối theo điều kiện và mật độ người nhỏ (`dem_*` có 45/127 ảnh khó; `mua_*` chỉ có 3/73 ảnh khó).
+  - Tập ảnh đêm thực chất đến từ 2 độ phân giải/phiên quay khác nhau (`82` ảnh `2592×1944` và `45` ảnh `1920×1080`), còn ảnh mưa có độ phân giải `1280×720` (`73` ảnh).
+  - Nhãn được chuyển đổi từ CVAT COCO polygon sang YOLO segmentation (`11` lớp, `data/dem/du_lieu/report.json`), còn tồn tại một số sai lệch nhãn lớp nhỏ (ví dụ người ngồi trên xe máy bị gán `Pedestrian`).
+- **Quyền sử dụng dữ liệu, nhãn và mô hình**:
+  - Ảnh `dem_*` (127 ảnh): Nguồn **RoadBuddy Training Data V2** (OpenHay / Zalo AI Challenge 2025, `https://huggingface.co/datasets/OpenHay/zalo-ai-2025-training-data-v2`), giấy phép **CC BY-NC 4.0** (`rights_status=allowed`, `approved_use="lab, phi thương mại"`, `share_allowed=yes` khi ghi công đầy đủ).
+  - Ảnh `mua_*` (73 ảnh): Nguồn **BDD100K** (`https://bdd-data.berkeley.edu/`), giấy phép **BDD100K Data License** (Copyright ©2018 Regents of the University of California — cho phép dùng cho mục đích giáo dục, nghiên cứu phi lợi nhuận; `rights_status=allowed`, `approved_use="lab, phi thương mại"`, `share_allowed=review` nên không đưa ảnh gốc lên repo công khai, thư mục `data` được khai báo trong `.gitignore`).
+  - Nhãn và toàn vẹn tệp: Toàn bộ 200 ảnh trong [`data_manifest.csv`](data_manifest.csv) đã được kiểm tra `sha256` khớp 100% với `nguon_anh.csv` qua [`make_manifest.py`](make_manifest.py). Mô hình trích xuất đặc trưng dùng trọng số công khai `ResNet18_Weights.IMAGENET1K_V1` của `torchvision` (không huấn luyện lại mô hình). Nhóm không tự thu dữ liệu mới từ người tham gia.
 
 ### Cài đặt và chạy lại
 
-[Ghi phiên bản thư viện, lệnh hoặc thứ tự ô notebook, cấu hình và một bước có thể chạy lại khi demo.]
+- **Môi trường & phiên bản thư viện** (`Python 3.12.10`, liệt kê đầy đủ trong [`requirements.txt`](requirements.txt)):
+  - `torch==2.15.0`, `torchvision==0.29.2`
+  - `scikit-learn==1.9.1`, `numpy==2.5.5`, `pandas==3.1.1`
+  - `pillow==13.0.0`, `ImageHash==4.3.2`, `matplotlib==3.11.2`
+- **Cấu hình thực nghiệm**:
+  - Trích xuất embedding: `resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)`, thay `fc` bằng `nn.Identity()`, resize ảnh về `224×224`, chuẩn hóa `IMAGENET_MEAN`/`IMAGENET_STD`, chuẩn hóa vector đầu ra theo chuẩn $L_2$ (lưu cache tại [`emb.npy`](emb.npy) và [`emb_index.json`](emb_index.json)).
+  - Phân cụm & chọn mẫu: `KMeans(n_clusters=20, random_state=16, n_init=10)` so với đối chứng `np.random.default_rng(16).choice(..., replace=False)`.
+- **Lệnh cài đặt và chạy lại khi demo**:
+  1. Cài phụ thuộc:
+     ```bash
+     pip install -r requirements.txt
+     ```
+  2. Xác thực lại manifest và mã băm SHA-256 (tùy chọn khi có thư mục `data/`):
+     ```bash
+     python make_manifest.py
+     ```
+  3. Tái tạo đúng danh sách 40 ảnh chọn [`evidence/selected.csv`](evidence/selected.csv) (`seed=16`, `K=20`):
+     ```bash
+     python select.py --seed 16
+     ```
+     *(Chạy thêm thử thách 10 seed `0–9` để tái tạo [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv): `python select.py --seed 16 --seed-sweep`)*
+  4. Chạy lại quy trình kiểm chứng pHash và tổng hợp chỉ số của P4 ([`verify.py`](verify.py)):
+     ```bash
+     python verify.py calibrate
+     python verify.py pairs
+     python verify.py finalize
+     ```
 
 ### Đối chứng và kết quả
 
-[Nêu đối chứng, điều kiện so sánh, bảng kết quả, đơn vị đếm và đường dẫn tới bằng chứng. Ghi tử số và mẫu số với các tỷ lệ.]
+- **Điều kiện so sánh**: Cả hai phương pháp cùng lấy $K = 20$ ảnh (`evaluation_unit = image`) từ cùng kho `pool.csv` (200 ảnh, 108 `scene_id`) với `seed = 16` (`python select.py --seed 16`).
+  - **Đối chứng (`baseline`)**: Chọn ngẫu nhiên không hoàn lại bằng `np.random.default_rng(16)`.
+  - **Đề xuất (`proposed`)**: Phân cụm `KMeans(n_clusters=20, random_state=16, n_init=10)` trên vector embedding ResNet18 chuẩn hóa $L_2$ (`emb.npy`), chọn ảnh gần tâm cụm nhất.
+- **Đơn vị đếm và đường dẫn bằng chứng**:
+  - Danh sách mẫu chọn & xác minh mắt: [`evidence/selected.csv`](evidence/selected.csv) (40 dòng: 20 `baseline`, 20 `proposed`).
+  - Kiểm tra cặp gần trùng: [`evidence/pairs.csv`](evidence/pairs.csv) (380 cặp = 190 cặp/phương pháp) và bảng tổng hợp [`evidence/metrics.md`](evidence/metrics.md).
+  - Trực quan hóa 4×5 & ca sai: `evidence/grid_baseline.png`, `evidence/grid_proposed.png`, `evidence/case_proposed_failure.png`.
+  - Thử thách bổ sung đa seed (`seed = 0..9`): [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv).
+  - Nhãn mẫu khó toàn kho (mức nền tham chiếu): [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (`48/200` = 24,0%, gồm `45/127` ảnh đêm và `3/73` ảnh mưa).
+
+| Chỉ số | Cách tính (đơn vị) | Đối chứng (`baseline`) | Đề xuất (`proposed`) | Mức nền của kho | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| Số nhóm cảnh | số `scene_id` khác nhau / 20 | **18 / 20** | **19 / 20** | 108 `scene_id` | [`evidence/selected.csv`](evidence/selected.csv) |
+| Cặp gần trùng | số cặp `near_duplicate=true` / số cặp đã kiểm | **1 / 190** | **1 / 190** | — | [`evidence/pairs.csv`](evidence/pairs.csv), [`evidence/metrics.md`](evidence/metrics.md) |
+| Tỷ lệ mẫu khó | số ảnh `verified=true` / 20 | **7 / 20 (35,0%)** | **5 / 20 (25,0%)** | **48 / 200 (24,0%)** | [`evidence/selected.csv`](evidence/selected.csv), [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) |
+| Phủ điều kiện | số ảnh đêm / số ảnh mưa | 14 / 6 | 9 / 11 | 127 / 73 | [`evidence/selected.csv`](evidence/selected.csv), [`pool.csv`](pool.csv) |
+| Thử thách 10 seed | TB ± độ lệch chuẩn số `scene_id` (`seed 0–9`) | **18,30 ± 1,27** | **20,00 ± 0,00** | — | [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) |
+
+- **Chênh lệch tuyệt đối (`proposed` so với `baseline`, `seed = 16`)**: Phương pháp đề xuất nhiều hơn **+1 `scene_id`** (`19/20` vs `18/20`), **bằng** số cặp gần trùng (`1/190` vs `1/190`), và **ít hơn 2 ảnh khó** (`5/20` vs `7/20`).
+- **Kết luận kiểm định giả thuyết**:
+  - *Nhiều `scene_id` hơn*: **Có ủng hộ** (`19/20` vs `18/20` ở `seed=16`; `20,00 ± 0,00` vs `18,30 ± 1,27` khi chạy 10 seed `0–9`).
+  - *Ít cặp gần trùng hơn*: **Không ủng hộ** (`1/190` bằng `1/190`), do hai ảnh gần trùng `dem_039` và `dem_038` (`8d38bbd8_416`) rơi vào hai cụm KMeans khác nhau.
+  - *Không làm giảm tỷ lệ mẫu khó*: **Không được ủng hộ** ở `seed=16` (`5/20 = 25%` thấp hơn `7/20 = 35%`, tuy vẫn cao hơn mức nền kho `48/200 = 24%`), nguyên nhân là KMeans phân cụm bám theo nguồn camera/độ phân giải (17/20 cụm chỉ chứa một nguồn, lấy 11/20 ảnh mưa — nhóm có tỷ lệ người nhỏ rất thấp `3/73`).
+- **Lưu ý phạm vi diễn giải**: Các con số `19/20` và `18/20` `scene_id` vẫn đánh giá quá cao độ đa dạng cảnh thực tế vì toàn bộ ảnh đêm trong kho chỉ xuất phát từ hai phiên quay chính (camera A `2592×1944` ngày 02/10/2025 với 82 ảnh; camera B `1920×1080` ngày 05/10/2025 với 45 ảnh), không phải 20 bối cảnh độc lập hoàn toàn. Thí nghiệm chỉ đánh giá bước chọn mẫu trước gán nhãn (không huấn luyện lại mô hình).
 
 ### Phân tích lỗi và bước tiếp theo
 
@@ -152,4 +217,13 @@ Phần này do P4 (kiểm chứng) viết. Chạy lại: `python verify.py calib
 
 ### Demo và đóng góp
 
-[Ghi mỗi thành viên làm gì, bước đã demo và lời giải thích một ca sai. Nếu có thử thách bổ sung, dẫn tới phần minh chứng.]
+- **Phân công và đóng góp thành viên**:
+  - **P1 — Trưởng nhóm, nghiên cứu (`hainam08012004`)**: Chốt quy tắc thực nghiệm, điền cấu hình [`submission.json`](submission.json), đọc [R03] (CVPR 2025) & tài liệu `scikit-learn KMeans`, viết mục *Vấn đề và nghiên cứu*, tổng hợp bảng chỉ số và kết luận kiểm định giả thuyết trong *Đối chứng và kết quả*, rà soát tái lập và dẫn demo.
+  - **P2 — Dữ liệu và quyền (`NGUYENTHANHDATHH`)**: Kiểm tra bản quyền dữ liệu nguồn (`ATTRIBUTION_RoadBuddy.txt`, `LICENSE_BDD100K.txt`), viết [`make_manifest.py`](make_manifest.py) sinh [`data_manifest.csv`](data_manifest.csv) (200 ảnh khớp SHA-256) và [`verify/make_hard_labels.py`](verify/make_hard_labels.py) sinh [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (48/200 mẫu khó).
+  - **P3 — Triển khai (`Dang-Van-Ly`)**: Tạo [`pool.csv`](pool.csv) (127 `dem_*` + 73 `mua_*`), xuất [`requirements.txt`](requirements.txt), cài đặt [`select.py`](select.py) trích embedding ResNet18 (`emb.npy`, `emb_index.json`), sinh [`evidence/selected.csv`](evidence/selected.csv) (`seed=16`, $K=20$) và chạy thử thách bổ sung `seed 0–9` trong [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv).
+  - **P4 — Kiểm chứng (`kimo`)**: Viết [`verify.py`](verify.py), hiệu chuẩn pHash ([`evidence/phash_calibration.csv`](evidence/phash_calibration.csv)), kiểm tra toàn bộ 380 cặp (190 cặp/phương pháp) vào [`evidence/pairs.csv`](evidence/pairs.csv), xác minh mẫu khó `verified` vào [`evidence/selected.csv`](evidence/selected.csv) ([`verify/visual_check.csv`](verify/visual_check.csv)), xuất lưới ảnh 4×5 (`evidence/grid_baseline.png`, `evidence/grid_proposed.png`), tổng hợp bảng chỉ số [`evidence/metrics.md`](evidence/metrics.md) và viết mục *Phân tích lỗi và bước tiếp theo* (`evidence/case_proposed_failure.png`).
+- **Các bước kiểm tra / demo và giải thích ca sai**:
+  1. Chạy `python make_manifest.py` để xác thực toàn bộ 200 ảnh kho khớp SHA-256 trong `nguon_anh.csv`.
+  2. Chạy `python select.py --seed 16` để tái tạo chính xác [`evidence/selected.csv`](evidence/selected.csv) (`baseline`: 18 `scene_id`, `proposed`: 19 `scene_id`).
+  3. Mở lưới ảnh 4×5 (`evidence/grid_baseline.png`, `evidence/grid_proposed.png`) và bảng thử thách bổ sung `seed 0–9` tại [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) (`18,30 ± 1,27` vs `20,00 ± 0,00`).
+  4. **Trình bày ca sai khi demo (`evidence/case_proposed_failure.png`)**: Dù `proposed` chọn mỗi cụm KMeans một đại diện, cặp `dem_039` và `dem_038` (cùng clip `8d38bbd8_416`, chụp cách nhau đúng 1 giây lúc `18:19:27` và `18:19:28` với cùng 2 xe máy áo đỏ, băng rôn và đèn đường) vẫn bị chọn cùng lúc vì rơi vào **hai cụm KMeans khác nhau**. Khoảng cách pHash giữa hai ảnh là `28` (lớn hơn ngưỡng `10`), nên chỉ nhờ quy tắc xem mắt mọi cặp cùng `scene_id` mới phát hiện ra cặp gần trùng này. Đồng thời, 17/20 cụm KMeans bị chi phối bởi độ phân giải/nguồn camera (lấy 11/20 ảnh mưa chỉ có `3/73` mẫu khó), lý giải vì sao tỷ lệ mẫu khó của `proposed` (`5/20 = 25%`) thấp hơn `baseline` (`7/20 = 35%`).
