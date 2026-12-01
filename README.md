@@ -116,20 +116,26 @@ Trong các dòng minh họa, cặp đối chứng gần trùng còn cặp đề 
   - **Đối chứng (`baseline`)**: Chọn ngẫu nhiên không hoàn lại bằng `np.random.default_rng(16)`.
   - **Đề xuất (`proposed`)**: Phân cụm `KMeans(n_clusters=20, random_state=16, n_init=10)` trên vector embedding ResNet18 chuẩn hóa $L_2$ (`emb.npy`), chọn ảnh gần tâm cụm nhất.
 - **Đơn vị đếm và đường dẫn bằng chứng**:
-  - Danh sách mẫu chọn: [`evidence/selected.csv`](evidence/selected.csv) (40 dòng: 20 `baseline`, 20 `proposed`).
+  - Danh sách mẫu chọn & xác minh mắt: [`evidence/selected.csv`](evidence/selected.csv) (40 dòng: 20 `baseline`, 20 `proposed`).
+  - Kiểm tra cặp gần trùng: [`evidence/pairs.csv`](evidence/pairs.csv) (380 cặp = 190 cặp/phương pháp) và bảng tổng hợp [`evidence/metrics.md`](evidence/metrics.md).
+  - Trực quan hóa 4×5 & ca sai: `evidence/grid_baseline.png`, `evidence/grid_proposed.png`, `evidence/case_proposed_failure.png`.
   - Thử thách bổ sung đa seed (`seed = 0..9`): [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv).
-  - Bảng cặp gần trùng: [`evidence/pairs.csv`](evidence/pairs.csv) *(đang chờ P4 hoàn thiện pHash và xác nhận bằng mắt)*.
-  - Nhãn mẫu khó toàn kho (mức nền tham chiếu): [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (48/200 = 24.0%, gồm 45/127 ảnh đêm và 3/73 ảnh mưa).
+  - Nhãn mẫu khó toàn kho (mức nền tham chiếu): [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (`48/200` = 24,0%, gồm `45/127` ảnh đêm và `3/73` ảnh mưa).
 
-| Chỉ số (đơn vị: ảnh / cảnh / cặp) | Đối chứng (`baseline`) | Đề xuất (`proposed`) | Bằng chứng |
-| --- | --- | --- | --- |
-| Số `scene_id` khác nhau (`seed=16`, $K=20$) | **18 / 20** (trùng cảnh `14aeaf5c_136`, `04d9145e_500`) | **19 / 20** (trùng cảnh `8d38bbd8_416`) | [`evidence/selected.csv`](evidence/selected.csv) |
-| Phân bố điều kiện (`night` / `rain`) | 14 / 6 | 9 / 11 | [`evidence/selected.csv`](evidence/selected.csv), [`pool.csv`](pool.csv) |
-| Độ phủ `scene_id` qua 10 seed (`seed 0–9`) | **18.30 ± 1.27** (min 16, max 20) | **20.00 ± 0.00** (đạt 20/20 cả 10 seed) | [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) |
-| Số cặp gần trùng / số cặp đã kiểm | `[Chờ P4 cập nhật sau khi chạy verify.py và xem mắt]` | `[Chờ P4 cập nhật sau khi chạy verify.py và xem mắt]` | [`evidence/pairs.csv`](evidence/pairs.csv) |
-| Tỷ lệ mẫu khó đã xác minh bằng mắt (`verified=true`) | `[Chờ P4 xác nhận mắt]` *(tham chiếu nhãn: 7/20 = 35.0%)* | `[Chờ P4 xác nhận mắt]` *(tham chiếu nhãn: 5/20 = 25.0%)* | [`evidence/selected.csv`](evidence/selected.csv), [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) |
+| Chỉ số | Cách tính (đơn vị) | Đối chứng (`baseline`) | Đề xuất (`proposed`) | Mức nền của kho | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| Số nhóm cảnh | số `scene_id` khác nhau / 20 | **18 / 20** | **19 / 20** | 108 `scene_id` | [`evidence/selected.csv`](evidence/selected.csv) |
+| Cặp gần trùng | số cặp `near_duplicate=true` / số cặp đã kiểm | **1 / 190** | **1 / 190** | — | [`evidence/pairs.csv`](evidence/pairs.csv), [`evidence/metrics.md`](evidence/metrics.md) |
+| Tỷ lệ mẫu khó | số ảnh `verified=true` / 20 | **7 / 20 (35,0%)** | **5 / 20 (25,0%)** | **48 / 200 (24,0%)** | [`evidence/selected.csv`](evidence/selected.csv), [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) |
+| Phủ điều kiện | số ảnh đêm / số ảnh mưa | 14 / 6 | 9 / 11 | 127 / 73 | [`evidence/selected.csv`](evidence/selected.csv), [`pool.csv`](pool.csv) |
+| Thử thách 10 seed | TB ± độ lệch chuẩn số `scene_id` (`seed 0–9`) | **18,30 ± 1,27** | **20,00 ± 0,00** | — | [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) |
 
-> **Nhận xét sơ bộ (trước bước xác minh mắt của P4)**: Phương pháp `proposed` đạt độ phủ cảnh cao hơn ở `seed=16` (19/20 so với 18/20), cân bằng điều kiện đêm/mưa tốt hơn (9/11 so với 14/6), và ổn định tuyệt đối 20/20 `scene_id` trên toàn bộ 10 seed thử nghiệm `0..9` (so với trung bình 18.30 ± 1.27 của `baseline`). Phần kết luận cuối về cặp gần trùng và tỷ lệ mẫu khó sẽ được chốt ngay sau khi P4 hoàn tất [`evidence/pairs.csv`](evidence/pairs.csv) và cột `verified` trong [`evidence/selected.csv`](evidence/selected.csv).
+- **Chênh lệch tuyệt đối (`proposed` so với `baseline`, `seed = 16`)**: Phương pháp đề xuất nhiều hơn **+1 `scene_id`** (`19/20` vs `18/20`), **bằng** số cặp gần trùng (`1/190` vs `1/190`), và **ít hơn 2 ảnh khó** (`5/20` vs `7/20`).
+- **Kết luận kiểm định giả thuyết**:
+  - *Nhiều `scene_id` hơn*: **Có ủng hộ** (`19/20` vs `18/20` ở `seed=16`; `20,00 ± 0,00` vs `18,30 ± 1,27` khi chạy 10 seed `0–9`).
+  - *Ít cặp gần trùng hơn*: **Không ủng hộ** (`1/190` bằng `1/190`), do hai ảnh gần trùng `dem_039` và `dem_038` (`8d38bbd8_416`) rơi vào hai cụm KMeans khác nhau.
+  - *Không làm giảm tỷ lệ mẫu khó*: **Không được ủng hộ** ở `seed=16` (`5/20 = 25%` thấp hơn `7/20 = 35%`, tuy vẫn cao hơn mức nền kho `48/200 = 24%`), nguyên nhân là KMeans phân cụm bám theo nguồn camera/độ phân giải (17/20 cụm chỉ chứa một nguồn, lấy 11/20 ảnh mưa — nhóm có tỷ lệ người nhỏ rất thấp `3/73`).
+- **Lưu ý phạm vi diễn giải**: Các con số `19/20` và `18/20` `scene_id` vẫn đánh giá quá cao độ đa dạng cảnh thực tế vì toàn bộ ảnh đêm trong kho chỉ xuất phát từ hai phiên quay chính (camera A `2592×1944` ngày 02/10/2025 với 82 ảnh; camera B `1920×1080` ngày 05/10/2025 với 45 ảnh), không phải 20 bối cảnh độc lập hoàn toàn. Thí nghiệm chỉ đánh giá bước chọn mẫu trước gán nhãn (không huấn luyện lại mô hình).
 
 ### Phân tích lỗi và bước tiếp theo
 
@@ -138,12 +144,12 @@ Trong các dòng minh họa, cặp đối chứng gần trùng còn cặp đề 
 ### Demo và đóng góp
 
 - **Phân công và đóng góp thành viên**:
-  - **P1 — Trưởng nhóm, nghiên cứu (`hainam08012004`)**: Chốt quy tắc thực nghiệm, điền cấu hình [`submission.json`](submission.json), đọc [R03] (CVPR 2025) & tài liệu `scikit-learn KMeans`, viết mục *Vấn đề và nghiên cứu*, tổng hợp kết quả từ minh chứng vào *Đối chứng và kết quả*, rà soát tái lập và dẫn demo.
+  - **P1 — Trưởng nhóm, nghiên cứu (`hainam08012004`)**: Chốt quy tắc thực nghiệm, điền cấu hình [`submission.json`](submission.json), đọc [R03] (CVPR 2025) & tài liệu `scikit-learn KMeans`, viết mục *Vấn đề và nghiên cứu*, tổng hợp bảng chỉ số và kết luận kiểm định giả thuyết trong *Đối chứng và kết quả*, rà soát tái lập và dẫn demo.
   - **P2 — Dữ liệu và quyền (`NGUYENTHANHDATHH`)**: Kiểm tra bản quyền dữ liệu nguồn (`ATTRIBUTION_RoadBuddy.txt`, `LICENSE_BDD100K.txt`), viết [`make_manifest.py`](make_manifest.py) sinh [`data_manifest.csv`](data_manifest.csv) (200 ảnh khớp SHA-256) và [`verify/make_hard_labels.py`](verify/make_hard_labels.py) sinh [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (48/200 mẫu khó).
   - **P3 — Triển khai (`Dang-Van-Ly`)**: Tạo [`pool.csv`](pool.csv) (127 `dem_*` + 73 `mua_*`), xuất [`requirements.txt`](requirements.txt), cài đặt [`select.py`](select.py) trích embedding ResNet18 (`emb.npy`, `emb_index.json`), sinh [`evidence/selected.csv`](evidence/selected.csv) (`seed=16`, $K=20$) và chạy thử thách bổ sung `seed 0–9` trong [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv).
-  - **P4 — Kiểm chứng**: `[Đang hoàn thiện verify.py, kiểm chứng pHash + xem mắt cho evidence/pairs.csv, xác minh verified trong evidence/selected.csv và phân tích ca sai]`
-- **Các bước kiểm tra / demo tái lập**:
+  - **P4 — Kiểm chứng**: Kiểm tra pHash toàn bộ 380 cặp (190 cặp/phương pháp) vào [`evidence/pairs.csv`](evidence/pairs.csv), xem bằng mắt các cặp có pHash ≤ ngưỡng hoặc cùng `scene_id` và xác minh mẫu khó `verified` vào [`evidence/selected.csv`](evidence/selected.csv), xuất lưới ảnh 4×5 (`evidence/grid_baseline.png`, `evidence/grid_proposed.png`), tổng hợp bảng chỉ số `evidence/metrics.md` và phân tích ca sai (`evidence/case_proposed_failure.png`).
+- **Các bước kiểm tra / demo và giải thích ca sai**:
   1. Chạy `python make_manifest.py` để xác thực toàn bộ 200 ảnh kho khớp SHA-256 trong `nguon_anh.csv`.
-  2. Chạy `python select.py --seed 16` để tái tạo chính xác [`evidence/selected.csv`](evidence/selected.csv) (`baseline scenes=18`, `proposed scenes=19`, đã kiểm tra khớp 100%).
-  3. Xem bảng thử thách bổ sung `seed 0–9` tại [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) (`baseline`: 18.30 ± 1.27; `proposed`: 20.00 ± 0.00).
-  4. `[Chờ P4 bổ sung phần trình diễn lưới ảnh 4×5 và giải thích ca sai sau khi hoàn tất verify.py]`
+  2. Chạy `python select.py --seed 16` để tái tạo chính xác [`evidence/selected.csv`](evidence/selected.csv) (`baseline`: 18 `scene_id`, `proposed`: 19 `scene_id`).
+  3. Mở lưới ảnh 4×5 (`evidence/grid_baseline.png`, `evidence/grid_proposed.png`) và bảng thử thách bổ sung `seed 0–9` tại [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv) (`18,30 ± 1,27` vs `20,00 ± 0,00`).
+  4. **Trình bày ca sai khi demo (`evidence/case_proposed_failure.png`)**: Dù `proposed` chọn mỗi cụm KMeans một đại diện, cặp `dem_039` và `dem_038` (cùng clip `8d38bbd8_416`, chụp cách nhau đúng 1 giây lúc `18:19:27` và `18:19:28` với cùng 2 xe máy áo đỏ, băng rôn và đèn đường) vẫn bị chọn cùng lúc vì rơi vào **hai cụm KMeans khác nhau**. Khoảng cách pHash giữa hai ảnh là `28` (lớn hơn ngưỡng `10`), nên chỉ nhờ quy tắc xem mắt mọi cặp cùng `scene_id` mới phát hiện ra cặp gần trùng này. Đồng thời, 17/20 cụm KMeans bị chi phối bởi độ phân giải/nguồn camera (lấy 11/20 ảnh mưa chỉ có `3/73` mẫu khó), lý giải vì sao tỷ lệ mẫu khó của `proposed` (`5/20 = 25%`) thấp hơn `baseline` (`7/20 = 35%`).
