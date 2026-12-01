@@ -104,11 +104,46 @@ Trong các dòng minh họa, cặp đối chứng gần trùng còn cặp đề 
 
 ### Dữ liệu và quyền sử dụng
 
-[Nêu lý do chọn dữ liệu, cách chia tập, số mẫu hoặc số cảnh và những giới hạn. Ghi quyền của dữ liệu, nhãn và mô hình nếu dùng. Nếu tự thu dữ liệu, mô tả cách xin đồng ý, bảo vệ người tham gia và giới hạn quyền xem. Ghi rõ nguồn nếu dùng dữ liệu diễn cảnh hoặc mô phỏng.]
+- **Lý do chọn dữ liệu và quy mô kho**: Nhóm sử dụng tập ảnh giao thông trong điều kiện thiếu sáng và thời tiết xấu gồm **200 ảnh** ([`pool.csv`](pool.csv), [`data_manifest.csv`](data_manifest.csv)) trải trên **108 `scene_id`**, gồm **127 ảnh ban đêm** (`dem_*`) và **73 ảnh trời mưa** (`mua_*`). Đây là bối cảnh thực tế dễ phát sinh các frame liên tiếp gần trùng từ video hành trình và chứa các đối tượng dễ tổn thương (VRU) kích thước nhỏ khó phát hiện.
+- **Cách chia vai và kiểm soát rò rỉ**: Toàn bộ 200 ảnh được gán `role=pool` và gom nhóm theo `group_id=scene_id` (mã clip đối với `dem_*`, mã video trước dấu `-` đối với `mua_*`). Cả `baseline` và `proposed` cùng chọn $K = 20$ ảnh từ chung kho `pool.csv`; chương trình chọn mẫu [`select.py`](select.py) chỉ đọc `pool.csv` và pixel ảnh, tuyệt đối không đọc nhãn YOLO hay [`verify/hard_from_labels.csv`](verify/hard_from_labels.csv) (`48/200` ảnh khó toàn kho: `45/127` ảnh đêm, `3/73` ảnh mưa).
+- **Giới hạn dữ liệu**:
+  - Số lượng mỗi nguồn không cân đối theo điều kiện và mật độ người nhỏ (`dem_*` có 45/127 ảnh khó; `mua_*` chỉ có 3/73 ảnh khó).
+  - Tập ảnh đêm thực chất đến từ 2 độ phân giải/phiên quay khác nhau (`82` ảnh `2592×1944` và `45` ảnh `1920×1080`), còn ảnh mưa có độ phân giải `1280×720` (`73` ảnh).
+  - Nhãn được chuyển đổi từ CVAT COCO polygon sang YOLO segmentation (`11` lớp, `data/dem/du_lieu/report.json`), còn tồn tại một số sai lệch nhãn lớp nhỏ (ví dụ người ngồi trên xe máy bị gán `Pedestrian`).
+- **Quyền sử dụng dữ liệu, nhãn và mô hình**:
+  - Ảnh `dem_*` (127 ảnh): Nguồn **RoadBuddy Training Data V2** (OpenHay / Zalo AI Challenge 2025, `https://huggingface.co/datasets/OpenHay/zalo-ai-2025-training-data-v2`), giấy phép **CC BY-NC 4.0** (`rights_status=allowed`, `approved_use="lab, phi thương mại"`, `share_allowed=yes` khi ghi công đầy đủ).
+  - Ảnh `mua_*` (73 ảnh): Nguồn **BDD100K** (`https://bdd-data.berkeley.edu/`), giấy phép **BDD100K Data License** (Copyright ©2018 Regents of the University of California — cho phép dùng cho mục đích giáo dục, nghiên cứu phi lợi nhuận; `rights_status=allowed`, `approved_use="lab, phi thương mại"`, `share_allowed=review` nên không đưa ảnh gốc lên repo công khai, thư mục `data` được khai báo trong `.gitignore`).
+  - Nhãn và toàn vẹn tệp: Toàn bộ 200 ảnh trong [`data_manifest.csv`](data_manifest.csv) đã được kiểm tra `sha256` khớp 100% với `nguon_anh.csv` qua [`make_manifest.py`](make_manifest.py). Mô hình trích xuất đặc trưng dùng trọng số công khai `ResNet18_Weights.IMAGENET1K_V1` của `torchvision` (không huấn luyện lại mô hình). Nhóm không tự thu dữ liệu mới từ người tham gia.
 
 ### Cài đặt và chạy lại
 
-[Ghi phiên bản thư viện, lệnh hoặc thứ tự ô notebook, cấu hình và một bước có thể chạy lại khi demo.]
+- **Môi trường & phiên bản thư viện** (`Python 3.12.10`, liệt kê đầy đủ trong [`requirements.txt`](requirements.txt)):
+  - `torch==2.15.0`, `torchvision==0.29.2`
+  - `scikit-learn==1.9.1`, `numpy==2.5.5`, `pandas==3.1.1`
+  - `pillow==13.0.0`, `ImageHash==4.3.2`, `matplotlib==3.11.2`
+- **Cấu hình thực nghiệm**:
+  - Trích xuất embedding: `resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)`, thay `fc` bằng `nn.Identity()`, resize ảnh về `224×224`, chuẩn hóa `IMAGENET_MEAN`/`IMAGENET_STD`, chuẩn hóa vector đầu ra theo chuẩn $L_2$ (lưu cache tại [`emb.npy`](emb.npy) và [`emb_index.json`](emb_index.json)).
+  - Phân cụm & chọn mẫu: `KMeans(n_clusters=20, random_state=16, n_init=10)` so với đối chứng `np.random.default_rng(16).choice(..., replace=False)`.
+- **Lệnh cài đặt và chạy lại khi demo**:
+  1. Cài phụ thuộc:
+     ```bash
+     pip install -r requirements.txt
+     ```
+  2. Xác thực lại manifest và mã băm SHA-256 (tùy chọn khi có thư mục `data/`):
+     ```bash
+     python make_manifest.py
+     ```
+  3. Tái tạo đúng danh sách 40 ảnh chọn [`evidence/selected.csv`](evidence/selected.csv) (`seed=16`, `K=20`):
+     ```bash
+     python select.py --seed 16
+     ```
+     *(Chạy thêm thử thách 10 seed `0–9` để tái tạo [`evidence/seed_scene_counts.csv`](evidence/seed_scene_counts.csv): `python select.py --seed 16 --seed-sweep`)*
+  4. Chạy lại quy trình kiểm chứng pHash và tổng hợp chỉ số của P4 ([`verify.py`](verify.py)):
+     ```bash
+     python verify.py calibrate
+     python verify.py pairs
+     python verify.py finalize
+     ```
 
 ### Đối chứng và kết quả
 

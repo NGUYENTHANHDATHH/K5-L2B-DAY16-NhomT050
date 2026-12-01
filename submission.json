@@ -2,7 +2,7 @@
   "schema": "day16-codex-v1",
   "group_id": "NhomT050",
   "track": "C",
-  "status": "draft",
+  "status": "completed",
   "protocol": {
     "pool": "pool.csv (200 ảnh: 127 dem_* RoadBuddy + 73 mua_* BDD100K; 108 scene_id)",
     "evaluation_unit": "image",
