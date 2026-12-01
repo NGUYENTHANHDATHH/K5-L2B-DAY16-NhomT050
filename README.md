@@ -109,7 +109,46 @@ Trong các dòng minh họa, cặp đối chứng gần trùng còn cặp đề 
 
 ### Phân tích lỗi và bước tiếp theo
 
-[Mô tả ít nhất một ca sai hoặc một giới hạn của phương pháp. Nêu cách xử lý hoặc cách kiểm chứng tiếp.]
+Phần này do P4 (kiểm chứng) viết. Chạy lại: `python verify.py calibrate`, `python verify.py pairs`, rồi điền `evidence/pair_review.csv` và chạy `python verify.py finalize`. Bảng chỉ số đầy đủ ở `evidence/metrics.md`.
+
+**Cách kiểm.**
+- Ngưỡng pHash chốt là ≤ 10, như đã ghi trong quy tắc. Ở `evidence/phash_calibration.csv`, 5 cặp cùng clip có khoảng cách 2–28, còn 5 cặp khác clip có 24–30. Hai khoảng này chồng nhau, nên pHash một mình không đủ.
+- Vì vậy mọi cặp cùng `scene_id` cũng được xem bằng mắt.
+- Quy tắc xem bằng mắt (chốt trước khi xem ảnh đã chọn): gần trùng khi hai ảnh cùng chỗ, cùng các đối tượng chính, cách nhau khoảng 1–2 s, nên gán nhãn ảnh thứ hai gần như không thêm thông tin.
+- Kết quả: cả 380 cặp không có cặp nào có pHash ≤ 10. Có 3 cặp cùng `scene_id` được xem bằng mắt.
+  - Ngẫu nhiên: 1/190 cặp gần trùng (`evidence/case_true_duplicate.png`).
+  - Đề xuất: 1/190 cặp gần trùng.
+- Mẫu khó: `verified` lấy từ `verify/hard_from_labels.csv`. Đã tính lại từ tệp nhãn cho cả 36 ảnh được chọn, không có sai lệch. Cả 10 ảnh `true` được phóng to vùng có người nhỏ và xác nhận có người thật (`verify/visual_check.csv`).
+
+**Ca sai 1: cách đề xuất chọn hai ảnh gần trùng** (`evidence/case_proposed_failure.png`).
+- `dem_039` và `dem_038` cùng clip `8d38bbd8_416`, cách nhau 1 s (18:19:27–28), cùng hai xe máy phía trước.
+- Hai ảnh là tâm của hai cụm KMeans khác nhau, nên "mỗi cụm một ảnh" không bảo đảm không trùng.
+- Cách sửa: sau khi chọn tâm cụm, bỏ ảnh có cùng `scene_id` hoặc pHash quá gần với ảnh đã chọn rồi lấy ảnh gần tâm kế tiếp. Có thể thay KMeans bằng k-center greedy.
+
+**Ca sai 2: cụm bám theo nguồn camera, không theo cảnh.**
+- Kho có ba độ phân giải, không phải hai: đêm 82 ảnh 2592×1944 (camera A) và 45 ảnh 1920×1080 (camera B, VIETMAP), mưa 73 ảnh 1280×720.
+- Chạy lại KMeans (K=20, `random_state=16`) trên `emb.npy`:
+  - 17/20 cụm chỉ chứa một nguồn.
+  - Gom mỗi cụm theo nguồn chiếm đa số thì 194/200 ảnh khớp.
+  - Ảnh mưa chiếm 11 cụm, camera A 6 cụm, camera B chỉ 3 cụm.
+- Hệ quả: cách đề xuất lấy 11/20 ảnh mưa, trong khi kho chỉ có 73/200 (37%). Tỷ lệ mẫu khó thấp hơn ngẫu nhiên (5/20 so với 7/20). Lý do: trong kho, ảnh mưa gần như không có người nhỏ (3/73 ảnh khó), còn ảnh đêm có 45/127. Vì vậy giả thuyết "không làm giảm tỷ lệ mẫu khó" **không được ủng hộ** ở seed 16.
+- Hướng kiểm tiếp:
+  - Chia ngân sách theo nguồn rồi phân cụm trong từng nguồn.
+  - Hoặc chuẩn hóa ảnh (cắt nắp capo, cùng tỷ lệ khung) trước khi tính embedding.
+  - Chạy lại 10 seed để xem chênh lệch mẫu khó có ổn định không.
+
+**Giới hạn của chỉ số "số nhóm cảnh".**
+- `scene_id` lấy từ tên tệp, mỗi clip là một cảnh. Nhưng chữ in trên ảnh (ngày giờ, GPS) cho thấy mọi ảnh đêm được chọn chỉ đến từ **hai lần quay**: camera A ngày 2025-10-02 từ 18:57 đến 19:25, camera B ngày 05-10-2025 từ 18:17 đến 18:23.
+- Ví dụ: `dem_053` (`a5cb63a2_035`) và `dem_290` (`5dc7b3e6_183`) quay cách nhau 15 s ở cùng tọa độ.
+- Vì vậy 18/20 và 19/20 `scene_id` đánh giá quá cao độ đa dạng thật. Không nên đọc 20 `scene_id` là 20 cảnh độc lập.
+- Đã xem thêm 4 cặp cùng chuyến nhưng khác `scene_id` trong cùng một cách, ví dụ `dem_009`/`dem_080`: cùng ngã tư, cách nhau 35 s. Không cặp nào gần trùng theo quy tắc trên, nên số cặp gần trùng không đổi.
+- Bước tiếp: gom ảnh theo chuyến (ngày giờ, GPS đọc từ chữ in trên ảnh) làm đơn vị đếm thứ hai.
+
+**Giới hạn khác.**
+- pHash thấp chủ yếu do bố cục camera, không do nội dung. Ví dụ hai cặp pHash thấp nhất (18) là hai cảnh khác nhau (`evidence/case_phash_close_not_duplicate.png`, `..._2.png`), vì ảnh camera A có chung nắp capo và bầu trời tối.
+- Nhãn có lỗi lớp: `dem_010`, `dem_039` gán `Pedestrian` cho người đang ngồi trên xe máy. Lỗi này không đổi kết quả mẫu khó, vì lớp 5/7/8 đều tính.
+- Chỉ xác nhận các ảnh `true`. Ảnh `false` có thể còn người nhỏ chưa được gán nhãn.
+- Việc xem bằng mắt do Claude (AI) thực hiện theo yêu cầu của P4, có ghi chú trong `pair_review.csv` và `visual_check.csv`. P4 cần xem lại trước khi nộp.
 
 ### Demo và đóng góp
 

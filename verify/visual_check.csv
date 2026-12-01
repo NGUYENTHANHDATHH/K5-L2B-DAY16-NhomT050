@@ -1,0 +1,11 @@
+sample_id,is_hard_from_labels,n_small_vru,visual_confirmed,note
+dem_003,true,1,true,"Nguoi dung toi, cao 35 px, canh dong xe may"
+dem_010,true,1,true,"Nguoi ngoi tren xe may (gan nhan Pedestrian, dung ra Motorcyclist); van la VRU nho nen van kho"
+dem_018,true,2,true,"1 nguoi di bo tren via he + 1 nguoi lai xe may"
+dem_027,true,4,true,"Nhieu nguoi lai xe may/xe dap nho trong dong xe"
+dem_039,true,1,true,"Nguoi tren xe may (gan nhan Pedestrian, dung ra Motorcyclist); van la VRU nho"
+dem_048,true,1,true,"Nguoi di bo truoc CITIGYM"
+dem_089,true,1,true,"Nguoi trong cua hang dong nguoi, cao 24 px"
+dem_271,true,2,true,"1 nguoi di bo + 1 nguoi lai xe may o xa"
+dem_277,true,2,true,"1 nguoi lai xe may + 1 nguoi di bo"
+mua_165,true,1,true,"Nguoi ao vang o xa, cao 36 px"
